@@ -6,6 +6,4 @@ dist/
 
 # files
 .DS_Store
-yarn.lock
-package-lock.json
 .env.local
