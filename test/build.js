@@ -20,7 +20,39 @@ try
   await page.goto('src/dev/index.html')
   await page.click('[data-action=theme-dark]')
   assert.equal(await page.locator('.json-editor').getAttribute('data-theme'), 'dark')
+  const openExport = page.getByRole('button', { name: 'Export', exact: true })
+  const dialog = page.getByRole('dialog', { name: 'Export JSON' })
+  await page.evaluate(() => window.jsonEditor.replace(Array.from({ length: 100 }, (_, i) => i)))
+  await openExport.click()
+  assert.equal(await dialog.evaluate(el => el.matches(':modal')), true)
+  assert.equal(await dialog.locator('pre').textContent(), await page.evaluate(() => JSON.stringify(window.jsonEditor.export(), null, 2)))
+  await dialog.evaluate(el => {
+    const code = el.querySelector('pre')
+    code.scrollTop = code.scrollHeight
+  })
+  assert.equal(await dialog.evaluate(el => {
+    const code = el.querySelector('pre')
+    const button = el.querySelector('button')
+    const preview = document.querySelector('.preview__header')
+    const bounds = el.getBoundingClientRect()
+    const rect = button.getBoundingClientRect()
+    return Math.abs(bounds.height - innerHeight * .85) < 1 &&
+      code.scrollTop > 0 && el.scrollHeight === el.clientHeight &&
+      rect.top >= code.getBoundingClientRect().bottom &&
+      rect.bottom <= bounds.bottom &&
+      rect.width >= 140 && rect.height >= 44 &&
+      Math.abs(rect.left + rect.width / 2 - (bounds.left + bounds.width / 2)) < 1 &&
+      getComputedStyle(button).backgroundColor === getComputedStyle(preview).backgroundColor &&
+      getComputedStyle(button).color === 'rgb(255, 255, 255)'
+  }), true)
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'hidden' })
+  assert.equal(await openExport.evaluate(el => el === document.activeElement), true)
   await page.click('[data-action=clear]')
+  await openExport.click()
+  assert.equal(await dialog.locator('pre').textContent(), '{}')
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await dialog.waitFor({ state: 'hidden' })
   assert.deepEqual(await page.evaluate(() => window.jsonEditor.export()), {})
 
   await page.addScriptTag({ path: 'lib/json-editor.umd.cjs' })

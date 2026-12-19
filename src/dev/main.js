@@ -15,6 +15,8 @@ const gnb = document.getElementById('gnb')
 const container = document.querySelector('.container')
 const editor = document.getElementById('editor')
 const preview = document.getElementById('preview')
+const exportDialog = document.getElementById('export-dialog')
+const exportOutput = exportDialog.querySelector('pre')
 
 // set language
 JsonEditor.prototype.updateLanguage = function()
@@ -90,10 +92,9 @@ function onClickMenu(e)
       randomReplaceSampleItem()
       break
     case 'export':
-      const result = jsonEditor.export(undefined, false, 2)
-      console.group('<= EXPORT JSON =>')
-      console.log(result)
-      console.groupEnd()
+      exportOutput.textContent = jsonEditor.export(undefined, true, 2)
+      exportDialog.showModal()
+      exportOutput.scrollTop = 0
       break
     case 'preview':
       visiblePreview()

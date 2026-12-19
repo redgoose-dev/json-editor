@@ -1,5 +1,7 @@
 @forward './assets/global';
 
+$preview-bar: hsl(0 0% 24%);
+
 .layout {
   margin: 0 auto;
   max-width: 1400px;
@@ -95,7 +97,7 @@
 .preview {
   background: var(--dev-color-white);
   &__header {
-    background: hsl(0 0% 24%);
+    background: $preview-bar;
   }
   &__body {
     min-height: 120px;
@@ -130,5 +132,53 @@
     color: var(--dev-color-white);
     line-height: 1;
     user-select: none;
+  }
+}
+
+.export-dialog {
+  width: min(680px, 90vw);
+  max-height: 85dvh;
+  overflow: hidden;
+  &[open] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: 0 18px 64px #0003;
+  &::backdrop {
+    background: #10182080;
+  }
+  h2 {
+    margin: 0;
+    padding: 12px 20px;
+    border-bottom: 1px solid #8884;
+    font-size: 18px;
+  }
+  form {
+    padding: 12px 20px;
+    border-top: 1px solid #8884;
+    text-align: center;
+  }
+  button {
+    min-width: 140px;
+    min-height: 44px;
+    padding: 10px 28px;
+    font-size: 16px;
+    border: none;
+    border-radius: 4px;
+    background: $preview-bar;
+    color: var(--dev-color-white);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  pre {
+    margin: 0;
+    padding: 20px;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font: 13px/1.6 var(--font-code);
   }
 }
