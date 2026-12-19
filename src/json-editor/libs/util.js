@@ -1,4 +1,16 @@
-import $ from 'cash-dom'
+function isPlainObject(value)
+{
+  if (!value || typeof value !== 'object') return false
+  const prototype = Object.getPrototypeOf(value)
+  return prototype === null || prototype === Object.prototype
+}
+
+export function createElementFromHTML(html)
+{
+  const template = document.createElement('template')
+  template.innerHTML = html
+  return template.content.firstElementChild
+}
 
 /**
  * get type name
@@ -23,7 +35,7 @@ export function getTypeName(src)
 export function checkData(src)
 {
   const data = typeof src === 'string' ? JSON.parse(src) : src
-  if (Array.isArray(data) || $.isPlainObject(data)) return data
+  if (Array.isArray(data) || isPlainObject(data)) return data
   throw new TypeError('Expected a JSON object or array')
 }
 
@@ -38,7 +50,7 @@ export function getCountProperty(obj)
   {
     return obj.length
   }
-  else if ($.isPlainObject(obj))
+  else if (isPlainObject(obj))
   {
     return Object.keys(obj).length
   }
@@ -83,20 +95,7 @@ export function selectText(e)
 export function pastePlainText(e)
 {
   e.preventDefault()
-  const clipboardData = (e.originalEvent || e).clipboardData
+  const clipboardData = e.clipboardData
   let text = clipboardData.getData('text/plain')
   document.execCommand('insertText', false, text)
-}
-
-/**
- * string to plain text
- */
-export function stringToPlainText(str)
-{
-  return String(str)
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll('\'', '&#39;')
 }

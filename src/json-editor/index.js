@@ -1,19 +1,17 @@
-import $ from 'cash-dom'
 import Context from './context.js'
-import { getTypeName, checkData, getCountProperty, checkFontShortcut, selectText, pastePlainText, stringToPlainText } from './libs/util.js'
+import { getTypeName, checkData, getCountProperty, checkFontShortcut, selectText, pastePlainText, createElementFromHTML } from './libs/util.js'
 import { defaultOptions, defaultAddNodeOptions, TYPES, DRAG_EVENT, DRAG_HOVER_NODE_CLASS } from './libs/assets.js'
 import { iconSort, iconFold, iconType } from './assets/icons.js'
 import lang from './libs/lang.js'
 
 /**
  * json editor core class
- * @param {HTMLElement} $wrap
+ * @param {HTMLElement} wrap
  * @param {object|array|string} src
  */
 
 class JsonEditorCore {
 
-  $
   el = { wrap: null, body: null, tree: null }
   options
   context
@@ -25,9 +23,9 @@ class JsonEditorCore {
 
   constructor(wrap, options = {})
   {
-    this.$ = $
-    this.el.wrap = $(wrap)
-    this.el.body = $(`<div class="json-editor"></div>`)
+    this.el.wrap = typeof wrap === 'string' ? document.querySelector(wrap) : wrap
+    this.el.body = document.createElement('div')
+    this.el.body.className = 'json-editor'
     this.options = new Proxy(Object.assign({}, defaultOptions, options), {
       get: (obj, prop) => (obj[prop]),
       set: this.#setOptions.bind(this),
@@ -58,7 +56,7 @@ class JsonEditorCore {
   #changeTheme(theme)
   {
     theme = ([ 'system', 'light', 'dark' ].indexOf(theme) > -1) ? theme : 'system'
-    this.el.body.attr('data-theme', theme)
+    this.el.body.dataset.theme = theme
   }
 
   #template(type, isRoot = false)
@@ -76,86 +74,89 @@ class JsonEditorCore {
     str += `<em class="count"></em>`
     if (!isRoot) str += `<div class="value"></div>`
     str += `</div>`
-    str += `<div class="node__children"><ul class="tree"/></div>`
+    str += `<div class="node__children"><ul class="tree"></ul></div>`
     str += `</li>`
-    return $(str)
+    return createElementFromHTML(str)
   }
 
   #createRoot(data)
   {
     const type = getTypeName(data)
-    const $node = this.#template(type, true)
-    this.#setResourceFromNode($node, {
+    const node = this.#template(type, true)
+    this.#setResourceFromNode(node, {
       key: undefined,
       value: data,
       type,
       open: true,
       depth: 0,
     })
-    this.#setEventFromNode($node)
-    this.el.tree = $('<ul/>')
-    this.el.tree.append($node)
+    this.#setEventFromNode(node)
+    this.el.tree = document.createElement('ul')
+    this.el.tree.append(node)
     this.el.body.append(this.el.tree)
-    return $node
+    return node
   }
 
-  #selectContextMenu($node, mode, type)
+  #selectContextMenu(node, mode, type)
   {
     switch (mode)
     {
       case 'change-type':
-        this.changeType($node, type)
+        this.changeType(node, type)
         break
       case 'insert':
-        this.fold($node, true)
-        this.addNode($node, { key: '', value: '', type })
+        this.fold(node, true)
+        this.addNode(node, { key: '', value: '', type })
         break
       case 'duplicate':
-        this.duplicate($node)
+        this.duplicate(node)
         break
       case 'remove':
-        this.removeNode($node)
+        this.removeNode(node)
         break
     }
   }
 
-  #setResourceFromNode($node, opt)
+  #setResourceFromNode(node, opt)
   {
     const { key, value, type, open, depth } = opt
-    const isRoot = $node.hasClass('root')
-    const $body = $node.children('.node__body')
+    const isRoot = node.classList.contains('root')
+    const body = node.firstElementChild
     // type
-    $body.find('.type > button').html(`<i class="type-icon type-icon--${type}">${iconType[type]}</i>`)
+    body.querySelector('.type > button').innerHTML = `<i class="type-icon type-icon--${type}">${iconType[type]}</i>`
     // fold
     if (type === TYPES.OBJECT || type === TYPES.ARRAY)
     {
-      this.fold($node, open)
+      this.fold(node, open)
     }
     // depth
-    if (depth !== undefined) $node.attr('data-depth', depth)
+    if (depth !== undefined) node.dataset.depth = depth
     if (!isRoot)
     {
       // key name
-      $body.find('.key').html(`<div class="label-field" contenteditable="true" data-placeholder="empty"></div>`).children().text(key ?? '')
+      const keyField = body.querySelector('.key')
+      keyField.innerHTML = '<div class="label-field" contenteditable="true" data-placeholder="empty"></div>'
+      keyField.firstElementChild.textContent = key ?? ''
       // value
-      const $value = $body.find('.value')
+      const valueField = body.querySelector('.value')
       let newValue
       switch (type)
       {
         case TYPES.STRING:
-          $value.html(`<div contenteditable="true" data-placeholder="empty" class="label-field type-string">${stringToPlainText(value)}</div>`)
+          valueField.innerHTML = '<div contenteditable="true" data-placeholder="empty" class="label-field type-string"></div>'
+          valueField.firstElementChild.textContent = String(value)
           break
         case TYPES.NUMBER:
           newValue = Number(value)
           if (isNaN(newValue)) newValue = 0
-          $value.html(`<input type="number" value="${newValue}" placeholder="0" class="label-field type-number"/>`)
+          valueField.innerHTML = `<input type="number" value="${newValue}" placeholder="0" class="label-field type-number"/>`
           break
         case TYPES.BOOLEAN:
           newValue = value === 'false' ? false : Boolean(value)
-          $value.html(`<button type="button" data-value="${newValue}" class="label-switch type-boolean"><span><i>${newValue.toString().toUpperCase()}</i></span></button>`)
+          valueField.innerHTML = `<button type="button" data-value="${newValue}" class="label-switch type-boolean"><span><i>${newValue.toString().toUpperCase()}</i></span></button>`
           break
         case TYPES.NULL:
-          $value.html(`<em class="label-null type-null">NULL</em>`)
+          valueField.innerHTML = `<em class="label-null type-null">NULL</em>`
           break
       }
     }
@@ -163,36 +164,32 @@ class JsonEditorCore {
     if (type === TYPES.OBJECT || type === TYPES.ARRAY)
     {
       const count = getCountProperty(value)
-      if (!isNaN(count)) $body.find('.count').text(count)
+      body.querySelector('.count').textContent = count
     }
   }
 
-  #getType($node)
-  {
-    return String($node.data('type'))
-  }
-
-  #setBoolean($button, value)
+  #setBoolean(button, value)
   {
     const checked = value === 'false' ? false : Boolean(value)
-    $button.data('value', checked).find('i').text(checked ? 'TRUE' : 'FALSE')
+    button.dataset.value = checked
+    button.querySelector('i').textContent = checked ? 'TRUE' : 'FALSE'
   }
 
-  #getValue($node)
+  #getValue(node)
   {
-    const type = this.#getType($node)
-    const $value = $node.find('& > .node__body > .value')
+    const type = node.dataset.type
+    const valueField = node.querySelector(':scope > .node__body > .value')
     switch (type)
     {
       case TYPES.OBJECT:
       case TYPES.ARRAY:
         return ''
       case TYPES.STRING:
-        return $value.children('.type-string').get(0).innerText || ''
+        return valueField.querySelector('.type-string').innerText || ''
       case TYPES.NUMBER:
-        return Number($value.children('.type-number').val())
+        return Number(valueField.querySelector('.type-number').value)
       case TYPES.BOOLEAN:
-        return $value.children('.type-boolean').data('value')
+        return valueField.querySelector('.type-boolean').dataset.value === 'true'
       case TYPES.NULL:
         return null
     }
@@ -201,63 +198,48 @@ class JsonEditorCore {
   #updateTick()
   {
     if (!this.options.live) return
-    this.el.wrap.get(0).dispatchEvent(new CustomEvent('update', {
+    this.el.wrap.dispatchEvent(new CustomEvent('update', {
       detail: this.#output(),
     }))
   }
 
-  #output($node)
+  #output(node = this.el.tree.firstElementChild)
   {
-    const nest = ($node, nodeType) => {
-      let obj = nodeType === TYPES.ARRAY ? [] : {}
-      const $nodes = $node.find('& > .node__children > ul > li')
-      $nodes.each((idx, $node) => {
-        $node = $($node)
-        const type = this.#getType($node)
-        const value = type === TYPES.OBJECT || type === TYPES.ARRAY
-          ? nest($node, type)
-          : this.#getValue($node)
-        if (nodeType === TYPES.ARRAY)
-        {
-          obj.push(value)
-          return
-        }
-        const key = $node.children('.node__body').children('.key').text()
-        if (key || $node.is('[data-empty-key]')) obj[key] = value
-      })
-      return obj
-    }
-    $node = $($node)
-    const $rootNode = ($node?.length > 0) ? $node : this.el.tree.children('.node')
-    const type = this.#getType($rootNode)
-    if ([ TYPES.OBJECT, TYPES.ARRAY ].includes(type))
+    const type = node.dataset.type
+    if (type !== TYPES.OBJECT && type !== TYPES.ARRAY) return
+    const result = type === TYPES.ARRAY ? [] : {}
+    for (const child of node.querySelector(':scope > .node__children > .tree').children)
     {
-      return nest($rootNode, type)
+      const childType = child.dataset.type
+      const value = childType === TYPES.OBJECT || childType === TYPES.ARRAY
+        ? this.#output(child)
+        : this.#getValue(child)
+      if (type === TYPES.ARRAY)
+      {
+        result.push(value)
+        continue
+      }
+      const key = child.querySelector(':scope > .node__body > .key').textContent
+      if (key || child.hasAttribute('data-empty-key')) result[key] = value
     }
-    else
-    {
-      return undefined
-    }
+    return result
   }
 
-  #setNodeCount($node)
+  #setNodeCount(node)
   {
-    $node = $($node)
-    const type = this.#getType($node)
-    if (!(type === 'object' || type === 'array')) return
-    const count = $node.find('& > .node__children > ul > li').length
-    if (!isNaN(count)) $node.find('& > .node__body > .count').text(count)
+    const count = node.querySelector(':scope > .node__children > .tree').childElementCount
+    node.querySelector(':scope > .node__body > .count').textContent = count
   }
 
   #changeEdit(value)
   {
     if (value === 'all')
     {
-      this.el.body.removeAttr('data-edit')
+      this.el.body.removeAttribute('data-edit')
     }
     else
     {
-      this.el.body.attr('data-edit', value)
+      this.el.body.dataset.edit = value
     }
   }
 
@@ -268,110 +250,57 @@ class JsonEditorCore {
   #openNodesWithDepth(depth = 0)
   {
     if (!(depth > 0)) return
-    const $nodes = this.el.body.find('.node:not(.root)')
-    let arr = []
-    $nodes.each((i, el) => {
-      if ($(el).data('depth') < depth) this.fold($(el), true)
-    })
+    for (const node of this.el.body.querySelectorAll('.node:not(.root)'))
+    {
+      if (Number(node.dataset.depth) < depth) this.fold(node, true)
+    }
   }
 
-  /**
-   * NODE EVENTS
-   */
-
-  #setEventFromNode($node)
+  #setEventFromNode(node)
   {
-    // sort
-    const $sort = $node.find('.sort')
-    if (!!$sort.length)
-    {
-      $sort.on(DRAG_EVENT.START, this.#onDragStart.bind(this))
-    }
-    // type
-    $node.find('.type > button').on('click', async e => {
+    const body = node.firstElementChild
+    body.querySelector('.sort')?.addEventListener(DRAG_EVENT.START, e => this.#onDragStart(e))
+    body.querySelector('.type > button').addEventListener('click', e => {
       e.stopPropagation()
       if (this.options.edit !== 'all') return
-      const $this = $(e.currentTarget)
-      if ($this.parent().hasClass('open'))
-      {
-        if (this.context) this.context.close()
-      }
-      else
-      {
-        if (this.context) this.context.close()
-        const isRoot = $this.closest('.node').hasClass('root')
-        this.context = new Context(this, $this.closest('.node'), isRoot)
-        this.context.selectItem = ($node, mode, type) => this.#selectContextMenu($node, mode, type)
-      }
+      const wasOpen = this.context?.el.node === node
+      this.context?.close()
+      if (wasOpen) return
+      this.context = new Context(this, node, node.classList.contains('root'))
+      this.context.selectItem = this.#selectContextMenu.bind(this)
     })
-    // fold
-    $node.find('.fold').on('click', e => {
-      const $this = $(e.currentTarget)
-      const $node = $this.closest('.node')
-      this.fold($node)
-    })
-    // key name
-    const $key = $node.find('.key > .label-field')
-    if (!!$key.length)
+    body.querySelector('.fold')?.addEventListener('click', () => this.fold(node))
+    for (const field of body.querySelectorAll('.label-field'))
     {
-      $key
-        .on('keydown', e => {
-          if (this.options.edit !== 'all') return
-          if (e.code === 'Enter') return e.preventDefault()
-          if (checkFontShortcut(e)) return e.preventDefault()
-        })
-        .on('input', e => this.#onInputTextField(e))
-        .on('blur', e => this.#onBlurTextField(e))
-      if (this.options.edit !== 'all')
-      {
-        $key.on('dblclick', selectText)
-      }
-      else
-      {
-        $key.on('paste', pastePlainText)
-      }
-    }
-    // value
-    const $valueString = $node.find('.value > .type-string')
-    if (!!$valueString.length)
-    {
-      $valueString
-        .on('keydown', e => {
-          if (this.options.edit === 'none') return
-          if (checkFontShortcut(e)) return e.preventDefault()
-        })
-        .on('input', e => this.#onInputTextField(e))
-        .on('blur', e => this.#onBlurTextField(e))
-      if (this.options.edit === 'none')
-      {
-        $valueString.on('dblclick', selectText)
-      }
-      else
-      {
-        $valueString.on('paste', pastePlainText)
-      }
-    }
-    const $valueNumber = $node.find('.value > .type-number')
-    if (!!$valueNumber.length)
-    {
-      $valueNumber
-        .on('keydown', e => {
-          if (this.options.edit === 'none') e.preventDefault()
-        })
-        .on('input', e => this.#onInputTextField(e))
-        .on('blur', e => this.#onBlurTextField(e))
-    }
-    const $valueSwitch = $node.find('.value > .type-boolean')
-    if (!!$valueSwitch.length)
-    {
-      $valueSwitch.on('click', e => {
-        if (this.options.edit === 'none') return
-        const $this = $(e.currentTarget)
-        this.#setBoolean($this, !$this.data('value'))
-        this.#updateTick()
+      const isKey = field.parentElement.classList.contains('key')
+      const isNumber = field.classList.contains('type-number')
+      const canEdit = () => isKey ? this.options.edit === 'all' : this.options.edit !== 'none'
+      field.addEventListener('keydown', e => {
+        if (!canEdit()) return
+        if ((isKey && e.code === 'Enter') || (!isNumber && checkFontShortcut(e))) e.preventDefault()
+      })
+      field.addEventListener('beforeinput', e => {
+        if (!canEdit()) e.preventDefault()
+      })
+      field.addEventListener('input', () => this.#onInputTextField())
+      field.addEventListener('blur', () => this.#onBlurTextField())
+      if (isNumber) continue
+      field.addEventListener('dblclick', e => {
+        if (!canEdit()) selectText(e)
+      })
+      field.addEventListener('paste', e => {
+        if (canEdit()) pastePlainText(e)
+        else e.preventDefault()
       })
     }
+    body.querySelector('.type-boolean')?.addEventListener('click', e => {
+      if (this.options.edit === 'none') return
+      const button = e.currentTarget
+      this.#setBoolean(button, button.dataset.value !== 'true')
+      this.#updateTick()
+    })
   }
+
   #onInputTextField()
   {
     this.#changeInput = true
@@ -386,87 +315,80 @@ class JsonEditorCore {
   }
   #onDragStart(e)
   {
-    // if (e.pointerType === 'touch') return
-    this.#drag = {}
-    this.#drag.$node = $(e.currentTarget).closest('.node')
-    this.#drag.$area = this.#drag.$node.parent()
-    this.#drag.$nodes = this.#drag.$area.children('.node')
-    if (this.#drag.$nodes.length < 2)
-    {
-      this.#drag = undefined
-      return
-    }
-    // on events
-    this.#drag.$nodes.on(DRAG_EVENT.MOVE, this.#dragMove)
-    $(window).on(DRAG_EVENT.END, this.#dragEnd)
+    if (this.#drag) return
+    const node = e.currentTarget.closest('.node')
+    const area = node.parentElement
+    const nodes = Array.from(area.children)
+    if (nodes.length < 2) return
+    this.#drag = { node, area, nodes }
+    for (const item of nodes) item.addEventListener(DRAG_EVENT.MOVE, this.#dragMove)
+    for (const event of DRAG_EVENT.END) window.addEventListener(event, this.#dragEnd)
   }
+
   #onDragMove(e)
   {
-    let $node
+    let node
     if (e.pointerType === 'touch')
     {
       const { clientX, clientY } = e
-      const selectedNode = document.elementFromPoint(clientX, clientY).closest('.node')
-      const isSameArea = this.#drag.$nodes.get().includes(selectedNode)
+      const selectedNode = document.elementFromPoint(clientX, clientY)?.closest('.node')
+      const isSameArea = this.#drag.nodes.includes(selectedNode)
       if (!isSameArea) return
-      $node = $(selectedNode)
+      node = selectedNode
     }
     else
     {
-      $node = $(e.currentTarget)
+      node = e.currentTarget
     }
-    const $body = $node.children('.node__body')
-    if (!($body.length > 0)) return
+    const body = node.firstElementChild
     // check half
-    const { y, height } = $body.get(0).getBoundingClientRect()
+    const { y, height } = body.getBoundingClientRect()
     const checkHalf = height * .5 < e.y - y
     if (!this.#drag.activeNode)
     {
       // set class
-      this.el.body.addClass('dragging')
-      this.#drag.$area.addClass('drag-area')
-      this.#drag.$node.addClass('drag-select')
+      this.el.body.classList.add('dragging')
+      this.#drag.area.classList.add('drag-area')
+      this.#drag.node.classList.add('drag-select')
     }
-    if (this.#drag.activeNode !== $node.get(0))
+    if (this.#drag.activeNode !== node)
     {
       // remove class
       if (this.#drag.activeNode)
       {
-        $(this.#drag.activeNode).removeClass(DRAG_HOVER_NODE_CLASS.ALL)
+        this.#drag.activeNode.classList.remove(...DRAG_HOVER_NODE_CLASS.ALL)
       }
-      this.#drag.activeNode = $node.get(0)
+      this.#drag.activeNode = node
     }
     else if (this.#drag.half === checkHalf)
     {
       return
     }
     this.#drag.half = checkHalf
-    $node
-      .removeClass(DRAG_HOVER_NODE_CLASS.ALL)
-      .addClass(checkHalf ? DRAG_HOVER_NODE_CLASS.END : DRAG_HOVER_NODE_CLASS.START)
+    node.classList.remove(...DRAG_HOVER_NODE_CLASS.ALL)
+    node.classList.add(checkHalf ? DRAG_HOVER_NODE_CLASS.END : DRAG_HOVER_NODE_CLASS.START)
   }
-  #onDragEnd()
+
+  #clearDrag()
   {
-    // remove class
-    this.el.body.removeClass('dragging')
-    this.#drag.$area.removeClass('drag-area')
-    this.#drag.$node.removeClass('drag-select')
-    this.#drag.$nodes.removeClass(DRAG_HOVER_NODE_CLASS.ALL)
-    // off events
-    this.#drag.$nodes.off(DRAG_EVENT.MOVE, this.#dragMove)
-    $(window).off(DRAG_EVENT.END, this.#dragEnd)
-    // transfer data
-    if (this.#drag.half)
-    {
-      this.#drag.$node.insertAfter(this.#drag.activeNode)
-    }
-    else
-    {
-      this.#drag.$node.insertBefore(this.#drag.activeNode)
-    }
-    // clear properties
+    if (!this.#drag) return
+    const { node, area, nodes, activeNode } = this.#drag
+    this.el.body.classList.remove('dragging')
+    area.classList.remove('drag-area')
+    node.classList.remove('drag-select')
+    activeNode?.classList.remove(...DRAG_HOVER_NODE_CLASS.ALL)
+    for (const item of nodes) item.removeEventListener(DRAG_EVENT.MOVE, this.#dragMove)
+    for (const event of DRAG_EVENT.END) window.removeEventListener(event, this.#dragEnd)
     this.#drag = undefined
-    // call update
+  }
+
+  #onDragEnd(e)
+  {
+    const { node, activeNode, half } = this.#drag
+    this.#clearDrag()
+    if (!activeNode || node === activeNode || e.type === 'pointercancel') return
+    if (half) activeNode.after(node)
+    else activeNode.before(node)
     this.#updateTick()
   }
 
@@ -476,39 +398,38 @@ class JsonEditorCore {
 
   /**
    * add node
-   * @param {HTMLElement} $target
+   * @param {HTMLElement} target
    * @param {object} data
    * @param {object} options
    * @param {boolean} useUpdate
    * @param {boolean} useUpdateCount
    */
-  addNode($target, data, options = {}, useUpdate = true, useUpdateCount = true)
+  addNode(target, data, options = {}, useUpdate = true, useUpdateCount = true)
   {
     options = { ...defaultAddNodeOptions, ...options }
     const { open, callback } = options
-    $target = $($target)
     const type = (data.type === undefined) ? getTypeName(data.value) : data.type
     // set node item
-    const $node = this.#template(type, false)
-    if (options.allowEmptyKey) $node.attr('data-empty-key', '')
-    this.#setResourceFromNode($node, {
+    const node = this.#template(type, false)
+    if (options.allowEmptyKey) node.dataset.emptyKey = ''
+    this.#setResourceFromNode(node, {
       ...data,
       open,
       type,
-      depth: $target.data('depth') + 1,
+      depth: Number(target.dataset.depth) + 1,
     })
-    this.#setEventFromNode($node)
+    this.#setEventFromNode(node)
     // add element
-    const $ul = $target.find('& > .node__children > ul')
-    $ul.append($node)
+    const ul = target.querySelector(':scope > .node__children > ul')
+    ul.append(node)
     // set node count
-    if (useUpdateCount) this.#setNodeCount($target)
+    if (useUpdateCount) this.#setNodeCount(target)
     // callback
     if (type === TYPES.ARRAY || type === TYPES.OBJECT)
     {
       if (callback && typeof callback === 'function')
       {
-        callback($node.get(0), data.value)
+        callback(node, data.value)
       }
     }
     if (useUpdate) this.#updateTick()
@@ -516,15 +437,14 @@ class JsonEditorCore {
 
   /**
    * remove node
-   * @param {HTMLElement} $node
+   * @param {HTMLElement} node
    * @param {boolean} useUpdate
    */
-  removeNode($node, useUpdate = true)
+  removeNode(node, useUpdate = true)
   {
-    $node = $($node)
-    const $parentNode = $node.parent().closest('.node')
-    $node.remove()
-    this.#setNodeCount($parentNode)
+    const parentNode = node.parentElement.closest('.node')
+    node.remove()
+    this.#setNodeCount(parentNode)
     if (useUpdate) this.#updateTick()
   }
 
@@ -536,52 +456,45 @@ class JsonEditorCore {
    */
   changeType(node, type, useUpdate = true)
   {
-    const $node = $(node)
     // backup data
     const src = {
-      key: $node.find(`& > .node__body .key`).text(),
-      value: this.#getValue($node),
+      key: node.querySelector(':scope > .node__body .key')?.textContent,
+      value: this.#getValue(node),
       type,
-      open: $node.hasClass('open'),
-      depth: $node.data('depth'),
+      open: node.classList.contains('open'),
+      depth: node.dataset.depth,
     }
-    const children = $node.find(`& > .node__children > .tree`).html()
-    const isRoot = $node.hasClass('root')
-    // clear
-    $node.empty()
-    // reset node
-    $node.html(this.#template(type, isRoot).html())
-    if (children)
-    {
-      $node.find(`& > .node__children > .tree`).html(children)
-    }
-    this.#setResourceFromNode($node, src)
-    this.#setEventFromNode($node)
-    $node.attr('data-type', type)
+    const tree = node.querySelector(':scope > .node__children > .tree')
+    const template = this.#template(type, node.classList.contains('root'))
+    node.firstElementChild.replaceWith(template.firstElementChild)
+    node.dataset.type = type
+    this.#setResourceFromNode(node, src)
+    this.#setEventFromNode(node)
+    if (tree.childElementCount) this.#setNodeCount(node)
     if (useUpdate) this.#updateTick()
   }
 
   changeKey(node, keyword)
   {
-    const $node = $(node)
-    $node.children('.node__body').find('.key > div').text(keyword)
+    const field = node.querySelector(':scope > .node__body .key > div')
+    if (!field) return
+    field.textContent = keyword
     this.#updateTick()
   }
 
   changeValue(node, value)
   {
-    const $node = $(node)
-    const $value = $node.children('.node__body').children('.value')
-    switch (this.#getType($node))
+    const valueField = node.firstElementChild.querySelector('.value')
+    switch (node.dataset.type)
     {
       case TYPES.STRING:
-        $value.children('.type-string').text(value ?? '')
+        valueField.querySelector('.type-string').textContent = value ?? ''
         break
       case TYPES.NUMBER:
-        $value.children('.type-number').val(Number(value) || 0)
+        valueField.querySelector('.type-number').value = Number(value) || 0
         break
       case TYPES.BOOLEAN:
-        this.#setBoolean($value.children('.type-boolean'), value)
+        this.#setBoolean(valueField.querySelector('.type-boolean'), value)
         break
       default:
         return
@@ -591,45 +504,32 @@ class JsonEditorCore {
 
   /**
    * duplicate
-   * @param {HTMLElement} $target
+   * @param {HTMLElement} target
    * @param {boolean} useUpdate
    */
-  duplicate($target, useUpdate = true)
+  duplicate(target, useUpdate = true)
   {
-    $target = $($target)
-    const $node = $($target.get(0).outerHTML)
-    this.#setEventFromNode($node)
-    $target.after($node)
-    this.#setNodeCount($target.parent().closest('.node'))
+    const node = target.cloneNode(true)
+    this.#setEventFromNode(node)
+    for (const child of node.querySelectorAll('.node')) this.#setEventFromNode(child)
+    target.after(node)
+    this.#setNodeCount(target.parentElement.closest('.node'))
     if (useUpdate) this.#updateTick()
   }
 
   /**
    * fold node
-   * @param {HTMLElement} $node
+   * @param {HTMLElement} node
    * @param {boolean} sw
    */
-  fold($node, sw)
+  fold(node, sw)
   {
-    $node = $($node)
-    if (sw === undefined)
-    {
-      $node.toggleClass('open')
-    }
-    else if (sw === true)
-    {
-      $node.addClass('open')
-    }
-    else
-    {
-      $node.removeClass('open')
-    }
+    node.classList.toggle('open', sw ?? !node.classList.contains('open'))
   }
 
   clear()
   {
     if (!this.el.tree) return
-    this.el.body.empty()
     this.replace({}, {}, false)
     this.#updateTick()
   }
@@ -637,10 +537,8 @@ class JsonEditorCore {
   destroy()
   {
     this.context?.close()
-    $(window).off(DRAG_EVENT.END, this.#dragEnd)
-    this.#drag?.$nodes.off(DRAG_EVENT.MOVE, this.#dragMove)
-    this.#drag = undefined
-    this.el.wrap.empty()
+    this.#clearDrag()
+    this.el.body.remove()
   }
 
   /**
@@ -652,46 +550,47 @@ class JsonEditorCore {
   replace(data, options = {}, useUpdate = true)
   {
     data = checkData(data)
-    this.el.body.empty()
-    const $item = this.#createRoot(data)
-    this.importData($item, data, false, false)
+    this.context?.close()
+    this.#clearDrag()
+    this.el.body.replaceChildren()
+    const item = this.#createRoot(data)
+    this.importData(item, data, false, false)
     if (useUpdate) this.#updateTick()
     if (options?.openDepth) this.#openNodesWithDepth(options?.openDepth)
   }
 
   /**
    * import data
-   * @param {HTMLElement} $target
+   * @param {HTMLElement} target
    * @param {object|array} data
    * @param {boolean} useUpdate
    * @param {boolean} useUpdateCount
    */
-  importData($target, data, useUpdate = true, useUpdateCount = true)
+  importData(target, data, useUpdate = true, useUpdateCount = true)
   {
-    $target = $($target)
-    $.each(data, (key, value) => {
-      const data = { key, value }
+    for (const [ key, value ] of Object.entries(data))
+    {
       const options = {
         open: false,
         allowEmptyKey: key === '',
         callback: (node, value) => this.importData(node, value, false, false),
       }
-      this.addNode($target, data, options, false, false)
-    })
-    if (useUpdateCount) this.#setNodeCount($target)
+      this.addNode(target, { key, value }, options, false, false)
+    }
+    if (useUpdateCount) this.#setNodeCount(target)
     if (useUpdate) this.#updateTick()
   }
 
   /**
    * export
-   * @param {HTMLElement} $node
+   * @param {HTMLElement} node
    * @param {boolean} json
    * @param {number|boolean} space (number: space count, true: tab, false: 0)
    * @return {array|object|string}
    */
-  export($node = undefined, json, space = 2)
+  export(node = undefined, json, space = 2)
   {
-    let data = this.#output($node)
+    let data = this.#output(node)
     if (json)
     {
       let useSpace = 2

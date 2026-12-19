@@ -1,4 +1,4 @@
-import $ from 'cash-dom'
+import { createElementFromHTML } from './libs/util.js'
 import { TYPES, CONTEXT_EVENT } from './libs/assets.js'
 import { iconArrow, iconType } from './assets/icons.js'
 
@@ -14,31 +14,33 @@ class Context {
   #windowClick = () => this.close()
   #windowKeyup = this.#onKeyupWindow.bind(this)
 
-  constructor(parent, $node, isRoot = false)
+  constructor(parent, node, isRoot = false)
   {
     this.#parent = parent
-    this.el.node = $($node)
-    this.#type = String(this.el.node.data('type'))
-    this.el.type = this.el.node.find('& > .node__body > .type')
-    this.el.type.addClass('open')
+    this.el.node = node
+    this.#type = node.dataset.type
+    this.el.type = node.querySelector(':scope > .node__body > .type')
+    this.el.type.classList.add('open')
     this.el.dialog = this.#template(this.#setupTree(), this.#type, isRoot)
-    this.el.dialog.on('click', e => e.stopPropagation())
-    this.el.dialog.find('button').on('click', e => this.#onClickItem(e))
+    this.el.dialog.addEventListener('click', e => e.stopPropagation())
+    for (const button of this.el.dialog.querySelectorAll('button'))
+    {
+      button.addEventListener('click', e => this.#onClickItem(e))
+    }
     // custom context
-    this.#parent.el.wrap.get(0).dispatchEvent(new CustomEvent('context', {
+    this.#parent.el.wrap.dispatchEvent(new CustomEvent('context', {
       detail: {
-        body: this.el.dialog.get(0),
-        node: this.el.node.get(0),
+        body: this.el.dialog,
+        node: this.el.node,
         type: this.#type,
         isRoot,
-        $,
       },
     }))
     // append
     this.el.type.append(this.el.dialog)
     // set events
-    $(window).on(CONTEXT_EVENT.CLICK, this.#windowClick)
-    $(window).on(CONTEXT_EVENT.KEYUP, this.#windowKeyup)
+    window.addEventListener(CONTEXT_EVENT.CLICK, this.#windowClick)
+    window.addEventListener(CONTEXT_EVENT.KEYUP, this.#windowKeyup)
   }
 
   #setupTree()
@@ -205,15 +207,12 @@ class Context {
     let str = `<nav class="context${isRoot ? ' is-root' : ''}">`
     str += items(src)
     str += `</nav>`
-    return $(str)
+    return createElementFromHTML(str)
   }
 
   #onClickItem(e)
   {
-    const $this = $(e.currentTarget)
-    const mode = $this.data('mode')
-    let type = String($this.data('type'))
-    type = type === 'undefined' ? '' : type
+    const { mode, type = '' } = e.currentTarget.dataset
     this.close()
     if (this.selectItem && typeof this.selectItem === 'function')
     {
@@ -228,10 +227,10 @@ class Context {
 
   close()
   {
-    this.el.type.removeClass('open')
+    this.el.type.classList.remove('open')
     this.el.dialog.remove()
-    $(window).off(CONTEXT_EVENT.CLICK, this.#windowClick)
-    $(window).off(CONTEXT_EVENT.KEYUP, this.#windowKeyup)
+    window.removeEventListener(CONTEXT_EVENT.CLICK, this.#windowClick)
+    window.removeEventListener(CONTEXT_EVENT.KEYUP, this.#windowKeyup)
     delete this.#parent.context
   }
 

@@ -21,30 +21,27 @@ function updateSource({ detail })
   dispatch('update', { src: detail })
 }
 
-function customContext({ detail: { body, node, type, isRoot, $ } })
+function customContext({ detail: { body, node, type, isRoot } })
 {
   if (![ 'object', 'array' ].includes(type)) return
   const menuItems = [
     { key: 'import', label: $_language.importJson },
     { key: 'export', label: $_language.exportJson },
   ]
-  const $newItems = $(menuItems.map(o => (`<li><button type="button" data-mode="${o.key}"><em class="label">${o.label}</em></button></li>`)).join(''))
-  $newItems.find('button').on('click', (e) => {
-    editor.context.close()
-    const mode = e.currentTarget.dataset.mode
-    dispatch('action', {
-      main: 'editor',
-      sub: mode,
-      node,
+  const list = body.querySelector(':scope > ol')
+  const before = isRoot ? null : list.querySelector(':scope > .remove')
+  for (const { key, label } of menuItems)
+  {
+    const item = document.createElement('li')
+    item.innerHTML = '<button type="button"><em class="label"></em></button>'
+    const button = item.firstElementChild
+    button.dataset.mode = key
+    button.firstElementChild.textContent = label
+    button.addEventListener('click', () => {
+      editor.context.close()
+      dispatch('action', { main: 'editor', sub: key, node })
     })
-  })
-  if (isRoot)
-  {
-    $(body).find('& > ol').append($newItems)
-  }
-  else
-  {
-    $(body).find('& > ol > .remove').before($newItems)
+    list.insertBefore(item, before)
   }
 }
 

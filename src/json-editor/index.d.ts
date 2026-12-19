@@ -17,9 +17,10 @@ declare module '@redgoose/json-editor' {
   export default class JsonEditor {
     // properties
     options: typeOptions
-    context: Context
+    el: { wrap: HTMLElement, body: HTMLDivElement, tree: HTMLUListElement }
+    context?: Context
     // class units
-    constructor(wrap: HTMLElement, options?: typeOptions)
+    constructor(wrap: HTMLElement|string, options?: typeOptions)
     // public methods
     addNode(target: HTMLElement, data: typeData, options?: typeAddNodeOptions, useUpdate?: boolean, useUpdateCount?: boolean): void
     removeNode(node: HTMLElement, useUpdate?: boolean): void

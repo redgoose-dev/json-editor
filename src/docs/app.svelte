@@ -66,7 +66,6 @@ import { ImportData, ExportData } from './components/data/index.js'
 import About from './components/about/index.svelte'
 import Modal from './components/modal-window/index.svelte'
 
-let cash
 let editor
 let dataImport = { source: '', visible: false, node: undefined }
 let dataExport = { source: undefined, visible: false, node: undefined }
@@ -101,8 +100,8 @@ function menuRouting(e)
       {
         case 'fold':
         case 'unfold':
-          nodes = editor.el.tree.children().find('.node[data-type=object],.node[data-type=array]')
-          editor.fold(nodes, sub === 'unfold')
+          nodes = editor.el.tree.firstElementChild.querySelectorAll('.node[data-type=object],.node[data-type=array]')
+          for (const child of nodes) editor.fold(child, sub === 'unfold')
           break
         case 'toggle-live-preview':
           visiblePreview.change(!$visiblePreview)
@@ -162,7 +161,6 @@ function onInitEditor(e)
 {
   const { instance } = e.detail
   editor = instance
-  cash = editor.$
 }
 
 function onUpdateEditor(e)

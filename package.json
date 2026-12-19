@@ -38,7 +38,6 @@
   ],
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
-    "cash-dom": "^8.1.5",
     "feather-icons": "^4.29.2",
     "playwright": "1.66.1",
     "sass": "^2.2.0",

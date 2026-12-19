@@ -137,3 +137,66 @@ test('destroying another editor during a drag preserves the drop', async () => {
     return editor.export()
   })).toEqual([ 2, 1 ])
 })
+
+test('native context events support custom buttons and built-in node actions', async () => {
+  const result = await page.evaluate(() => {
+    editor.replace([])
+    const { wrap, tree } = editor.el
+    const root = tree.firstElementChild
+    let selected
+    wrap.addEventListener('context', ({ detail }) => {
+      const button = document.createElement('button')
+      button.className = 'custom'
+      button.addEventListener('click', () => {
+        selected = detail.node === root && detail.isRoot && detail.type === 'array'
+        editor.context.close()
+      })
+      detail.body.append(button)
+    })
+    function choose(node, selector)
+    {
+      node.querySelector('.type > button').click()
+      wrap.querySelector('.context ' + selector).click()
+    }
+    choose(root, '.custom')
+    choose(root, '[data-mode=insert][data-type=number]')
+    editor.changeValue(node('number'), 42)
+    choose(node('number'), '[data-mode=change-type][data-type=string]')
+    choose(node('string'), '[data-mode=duplicate]')
+    const copied = editor.export()
+    choose(node('string'), '[data-mode=remove]')
+    return { selected, copied, data: editor.export(), count: root.querySelector('.count').textContent }
+  })
+  expect(result).toEqual({ selected: true, copied: [ '42', '42' ], data: [ '42' ], count: '1' })
+})
+
+test('nested clones retain input state, folding and independent events', async () => {
+  expect(await page.evaluate(() => {
+    editor.replace([ { n: 1, b: false } ], { openDepth: 2 })
+    const original = node('object')
+    const open = original.classList.contains('open')
+    editor.changeValue(node('number'), 7)
+    editor.duplicate(original)
+    const copy = original.nextElementSibling
+    copy.querySelector('.fold').click()
+    copy.querySelector('.type-boolean').click()
+    const data = editor.export()
+    const folded = !copy.classList.contains('open')
+    editor.clear()
+    return { open, folded, data, cleared: editor.export() }
+  })).toEqual({ open: true, folded: true, data: [ { n: 7, b: false }, { n: 7, b: true } ], cleared: {} })
+})
+
+test('text edits emit on blur and read-only mode blocks menus and switches', async () => {
+  await page.evaluate(() => editor.replace({ a: 'old', b: true }, {}, false))
+  await page.locator('.type-string').fill('<new>')
+  await page.locator('.type-string').blur()
+  await page.evaluate(() => { editor.options.edit = 'none' })
+  await page.locator('.type-string').focus()
+  await page.keyboard.type('ignored')
+  expect(await page.evaluate(() => {
+    node('boolean').querySelector('.type-boolean').click()
+    node('object').querySelector('.type > button').click()
+    return { updates, data: editor.export(), menu: !!editor.context }
+  })).toEqual({ updates: [ { a: '<new>', b: true } ], data: { a: '<new>', b: true }, menu: false })
+})

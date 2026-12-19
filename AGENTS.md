@@ -1,6 +1,6 @@
 # JSON Editor 작업 가이드
 
-이 지침은 저장소 전체에 적용한다. `@redgoose/json-editor`는 브라우저에서 JSON 객체와 배열을 트리로 편집하는 JavaScript 라이브러리다. 코어는 cash-dom으로 DOM을 다루며 문서 사이트는 Svelte 5를 사용한다.
+이 지침은 저장소 전체에 적용한다. `@redgoose/json-editor`는 브라우저에서 JSON 객체와 배열을 트리로 편집하는 JavaScript 라이브러리다. 코어는 브라우저 기본 DOM API를 사용하며 문서 사이트는 Svelte 5를 사용한다.
 
 ## 작업 위치
 
@@ -20,7 +20,7 @@
 - 수정하는 파일의 기존 스타일을 우선한다. 관련 없는 코드의 포맷은 유지한다.
 - JavaScript는 ES 모듈, 공백 2칸 들여쓰기, 작은따옴표, 세미콜론 생략을 기본으로 한다. 상대 경로 import에는 확장자를 적는다.
 - 함수 선언과 클래스 메서드의 여는 중괄호는 다음 줄에 둔다. 화살표 함수는 주변 코드처럼 작성한다.
-- 클래스는 PascalCase, 함수와 변수는 camelCase를 쓴다. 코어의 비공개 멤버는 `#`으로, cash-dom 객체는 `$node`처럼 표시해 DOM 요소와 구분한다.
+- 클래스는 PascalCase, 함수와 변수는 camelCase를 쓴다. 코어의 비공개 멤버는 `#`으로 표시하고 DOM 요소는 직접 다룬다.
 - 코어 스타일은 `.json-editor` 범위에 둔다. 테마를 수정할 때 기존 `--json-editor-*` 사용자 지정 속성을 유지한다.
 - 공개 옵션이나 메서드를 바꾸면 `src/json-editor/index.d.ts`, `README.md`, 개발 화면과 문서 사이트의 호출부를 함께 점검한다. 빌드는 타입 선언을 그대로 복사한다.
 

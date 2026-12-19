@@ -253,7 +253,7 @@ jsonEditor.destroy()
 >
 > ```javascript
 > const jsonEditor = new JsonEditor()
-> const wrap = jsonEditor.el.wrap.get(0) // wrap element
+> const wrap = jsonEditor.el.wrap // wrap element
 > ```
 
 ### update
@@ -274,18 +274,17 @@ wrap.addEventListener('update', ({ detail }) => {
 메뉴를 커스터마이즈 할 수 있으며 제공된 파라메터 값을 이용하여 상황에 맞게 메뉴를 조작할 수 있습니다.
 
 ```javascript
-wrap.addEventListener('context', ({ detail: { body, node, type, isRoot, $ } }) => {
+wrap.addEventListener('context', ({ detail: { body, isRoot } }) => {
   if (!isRoot) return
-  const $ul = $(body).children()
-  const $items = $(`
-    <li><button type="button" data-key="#1">custom #1</button></li>
-    <li><button type="button" data-key="#2">custom #2</button></li>
-  `)
-  $items.find('button').on('click', (e) => {
-    console.log('click item-key:', $(e.currentTarget).data('key'))
+  const item = document.createElement('li')
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.textContent = 'Custom action'
+  button.addEventListener('click', () => {
     jsonEditor.context.close()
   })
-  $ul.append($items)
+  item.append(button)
+  body.querySelector('ol').append(item)
 })
 ```
 
@@ -293,7 +292,10 @@ wrap.addEventListener('context', ({ detail: { body, node, type, isRoot, $ } }) =
 - `node`: 선택된 노드 엘리먼트
 - `type`: 선택된 노드의 타입
 - `isRoot`: 현재 선택된 노드가 루트인지 구분하는 값
-- `$`: 컴포넌트 내부에서 사용하는 [Cash](https://github.com/fabiospampinato/cash)를 이용하여 손쉽게 dom을 다룰 수 있습니다.
+
+기존 버전에서 사용하던 `jsonEditor.$`와 `context` 이벤트의 `detail.$`는 제거되었습니다.
+`jsonEditor.el.wrap`, `body`, `tree`는 DOM 요소를 직접 반환하므로 `.get(0)` 없이 사용하세요.
+여러 노드를 접거나 펼치려면 각 요소에 대해 `jsonEditor.fold(node, open)`을 호출하세요.
 
 
 ## Exports guide

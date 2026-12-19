@@ -23,16 +23,16 @@ export const TYPES = {
 export const DRAG_EVENT = {
   START: 'pointerdown',
   MOVE: 'pointermove',
-  END: 'pointerup.json-editor pointercancel.json-editor',
+  END: [ 'pointerup', 'pointercancel' ],
 }
 
 export const CONTEXT_EVENT = {
-  CLICK: 'click.json-editor-context',
-  KEYUP: 'keyup.json-editor-context',
+  CLICK: 'click',
+  KEYUP: 'keyup',
 }
 
 export const DRAG_HOVER_NODE_CLASS = {
   START: 'drag-over-start',
   END: 'drag-over-end',
-  ALL: 'drag-over-start drag-over-end',
+  ALL: [ 'drag-over-start', 'drag-over-end' ],
 }

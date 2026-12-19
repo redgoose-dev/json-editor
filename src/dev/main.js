@@ -5,7 +5,6 @@ import { randomPickInArray } from './util.js'
 import '../json-editor/assets/main.scss'
 import './main.scss'
 
-let $
 let options = {
   theme: 'system',
   live: true,
@@ -45,7 +44,6 @@ window.jsonEditor = new JsonEditor(editor, {
   openDepth: 3,
   node: {},
 })
-$ = window.$ = jsonEditor.$
 initJsonEditor()
 
 // setup menu
@@ -61,7 +59,7 @@ function initMenu()
   // set theme
   changeTheme(options.theme)
   // set button events
-  $(gnb).find('button').on('click', onClickMenu)
+  for (const button of gnb.querySelectorAll('button')) button.addEventListener('click', onClickMenu)
 }
 
 /**
@@ -106,11 +104,11 @@ function onClickMenu(e)
 function changeTheme(value)
 {
   if (!['system', 'light', 'dark'].includes(value)) return
-  const $themeButtons = $(gnb).find('[data-action^=theme]')
-  $themeButtons.prop('disabled', false)
-  $themeButtons.filter(`[data-action^=theme-${value}]`).prop('disabled', true)
+  for (const button of gnb.querySelectorAll('[data-action^=theme]'))
+  {
+    button.disabled = button.dataset.action === `theme-${value}`
+  }
   jsonEditor.options.theme = value
-
   editor.parentElement.classList.remove('editor--system', 'editor--light', 'editor--dark')
   editor.parentElement.classList.add(`editor--${value}`)
 }
