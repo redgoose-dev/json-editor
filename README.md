@@ -126,7 +126,7 @@ wrap.addEventListener('context', ({ detail: { body, isRoot } }) => {
 
 ## 스타일과 언어
 
-에디터를 감싸는 요소에 [CSS 변수](src/json-editor/assets/main.scss)를 지정해 글자색과 포커스 색상 등을 변경할 수 있습니다.
+에디터를 감싸는 요소에 [CSS 변수](https://github.com/redgoose-dev/json-editor/blob/main/src/json-editor/assets/main.scss)를 지정해 글자색과 포커스 색상 등을 변경할 수 있습니다.
 
 ```css
 #editor {
@@ -142,7 +142,7 @@ wrap.addEventListener('context', ({ detail: { body, isRoot } }) => {
 }
 ```
 
-메뉴와 도움말 문구를 바꾸려면 **에디터를 생성하기 전에** `updateLanguage()`를 정의하세요. [기본 문구 목록](src/json-editor/libs/lang.js)에서 필요한 키만 선택할 수 있습니다.
+메뉴와 도움말 문구를 바꾸려면 **에디터를 생성하기 전에** `updateLanguage()`를 정의하세요. [기본 문구 목록](https://github.com/redgoose-dev/json-editor/blob/main/src/json-editor/libs/lang.js)에서 필요한 키만 선택할 수 있습니다.
 
 ```javascript
 JsonEditor.prototype.updateLanguage = function()
