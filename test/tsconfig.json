@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "paths": {
+      "@redgoose/json-editor": ["../src/json-editor/index.d.ts"]
+    }
+  },
+  "files": ["export.ts"]
+}

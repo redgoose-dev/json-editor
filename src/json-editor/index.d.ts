@@ -30,9 +30,11 @@ declare module '@redgoose/json-editor' {
     fold(node: HTMLElement, sw?: boolean): void
     clear(): void
     destroy(): void
-    replace(data: typeData, options?: object, useUpdate?: boolean): void
+    replace(data: typeData|string, options?: object, useUpdate?: boolean): void
     importData(target: HTMLElement, data: typeData, useUpdate?: boolean): void
-    export(node: HTMLElement, json?: boolean, space?: number): any[]|object
+    export(node?: HTMLElement, json?: false, space?: number|boolean): typeData
+    export(node: HTMLElement|undefined, json: true, space?: number|boolean): string
+    export(node?: HTMLElement, json?: boolean, space?: number|boolean): typeData|string
     updateLanguage(): void
   }
 

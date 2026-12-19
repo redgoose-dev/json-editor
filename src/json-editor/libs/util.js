@@ -22,26 +22,9 @@ export function getTypeName(src)
  */
 export function checkData(src)
 {
-  try
-  {
-    if (typeof src === 'string')
-    {
-      return JSON.parse(src)
-    }
-    else if (Array.isArray(src))
-    {
-      return Object.assign([], src)
-    }
-    else if ($.isPlainObject(src))
-    {
-      return Object.assign({}, src)
-    }
-    return {}
-  }
-  catch (e)
-  {
-    console.error('error', e.message)
-  }
+  const data = typeof src === 'string' ? JSON.parse(src) : src
+  if (Array.isArray(data) || $.isPlainObject(data)) return data
+  throw new TypeError('Expected a JSON object or array')
 }
 
 /**

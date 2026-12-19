@@ -134,7 +134,7 @@ jsonEditor.changeKey(node, keyword)
 
 ### changeValue
 
-노드의 `value`를 변경합니다.
+문자열, 숫자, 불리언 노드의 값을 현재 타입에 맞게 변경합니다. 객체, 배열, null 노드에서는 아무 동작도 하지 않습니다.
 
 ```javascript
 jsonEditor.changeValue(node, value)
@@ -189,7 +189,7 @@ jsonEditor.importData(node, { foo: 'bar' }, true, true)
 
 ### replace
 
-데이터를 모두 교체합니다.
+객체, 배열 또는 이를 표현하는 JSON 문자열로 데이터를 교체합니다. JSON 문법이 잘못되면 `SyntaxError`, 루트가 객체나 배열이 아니면 `TypeError`가 발생합니다. 이때 기존 데이터는 유지되며 `update` 이벤트도 발생하지 않습니다.
 
 ```javascript
 jsonEditor.replace(data, options, useUpdate)
@@ -216,15 +216,16 @@ jsonEditor.replace({ foo: 'bar' }, {
 jsonEditor.export(node, json, space)
 ```
 
-- `node`: 가져올 데이터의 노드 엘리먼트
-- `json`: json 형식의 데이터 변환여부
-- `space`: json 공백
+- `node`: 내보낼 객체 또는 배열 노드입니다. 생략하면 전체 트리를 내보냅니다.
+- `json`: 기본값은 `false`이며 객체 또는 배열을 반환합니다. `true`이면 JSON 문자열을 반환합니다.
+- `space`: 들여쓰기 공백 수입니다. 기본값은 2이며 `true`이면 탭, `false`이면 들여쓰기 없이 출력합니다.
 
-다음과 같이 사용할 수 있습니다.
+가져온 데이터의 빈 문자열 키는 유지합니다. 새로 추가한 객체 항목은 키를 입력할 때까지 내보내지 않습니다.
 
 ```javascript
-const space = 2 // null,2,'\t'
-jsonEditor.export(node, true, space)
+const data = jsonEditor.export()
+const formatted = jsonEditor.export(undefined, true, 2)
+const compact = jsonEditor.export(undefined, true, false)
 ```
 
 ### clear

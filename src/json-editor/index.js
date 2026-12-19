@@ -1,7 +1,7 @@
 import $ from 'cash-dom'
 import Context from './context.js'
 import { getTypeName, checkData, getCountProperty, checkFontShortcut, selectText, pastePlainText, stringToPlainText } from './libs/util.js'
-import { defaultOptions, defaultAddNodeOptions, TYPES, DRAG_EVENT, DRAG_HOVER_NODE_CLASS, CONTEXT_EVENT } from './libs/assets.js'
+import { defaultOptions, defaultAddNodeOptions, TYPES, DRAG_EVENT, DRAG_HOVER_NODE_CLASS } from './libs/assets.js'
 import { iconSort, iconFold, iconType } from './assets/icons.js'
 import lang from './libs/lang.js'
 
@@ -18,6 +18,8 @@ class JsonEditorCore {
   options
   context
   #drag
+  #dragEnd = this.#onDragEnd.bind(this)
+  #dragMove = this.#onDragMove.bind(this)
   #changeInput = false
   lang = lang
 
@@ -134,7 +136,7 @@ class JsonEditorCore {
     if (!isRoot)
     {
       // key name
-      $body.find('.key').html(`<div class="label-field" contenteditable="true" data-placeholder="empty">${key}</div>`)
+      $body.find('.key').html(`<div class="label-field" contenteditable="true" data-placeholder="empty"></div>`).children().text(key ?? '')
       // value
       const $value = $body.find('.value')
       let newValue
@@ -168,6 +170,12 @@ class JsonEditorCore {
   #getType($node)
   {
     return String($node.data('type'))
+  }
+
+  #setBoolean($button, value)
+  {
+    const checked = value === 'false' ? false : Boolean(value)
+    $button.data('value', checked).find('i').text(checked ? 'TRUE' : 'FALSE')
   }
 
   #getValue($node)
@@ -204,41 +212,18 @@ class JsonEditorCore {
       let obj = nodeType === TYPES.ARRAY ? [] : {}
       const $nodes = $node.find('& > .node__children > ul > li')
       $nodes.each((idx, $node) => {
-        if (!(nodeType === TYPES.ARRAY || nodeType === TYPES.OBJECT)) return true
         $node = $($node)
         const type = this.#getType($node)
-        switch (type)
+        const value = type === TYPES.OBJECT || type === TYPES.ARRAY
+          ? nest($node, type)
+          : this.#getValue($node)
+        if (nodeType === TYPES.ARRAY)
         {
-          case TYPES.OBJECT:
-          case TYPES.ARRAY:
-            switch (nodeType)
-            {
-              case TYPES.ARRAY:
-                obj.push(nest($node, type))
-                break
-              case TYPES.OBJECT:
-                const key = $node.find('& > .node__body > .key').text()
-                if (key) obj[key] = nest($node, type)
-                break
-            }
-            break
-          case TYPES.STRING:
-          case TYPES.NUMBER:
-          case TYPES.BOOLEAN:
-          case TYPES.NULL:
-            const value = this.#getValue($node)
-            switch (nodeType)
-            {
-              case TYPES.ARRAY:
-                obj.push(value)
-                break
-              case TYPES.OBJECT:
-                const key = $node.find('& > .node__body > .key').text()
-                if (key) obj[key] = value
-                break
-            }
-            break
+          obj.push(value)
+          return
         }
+        const key = $node.children('.node__body').children('.key').text()
+        if (key || $node.is('[data-empty-key]')) obj[key] = value
       })
       return obj
     }
@@ -382,10 +367,7 @@ class JsonEditorCore {
       $valueSwitch.on('click', e => {
         if (this.options.edit === 'none') return
         const $this = $(e.currentTarget)
-        const newValue = !$this.data('value')
-        $this
-          .data('value', newValue)
-          .find('i').text(newValue.toString().toUpperCase())
+        this.#setBoolean($this, !$this.data('value'))
         this.#updateTick()
       })
     }
@@ -415,8 +397,8 @@ class JsonEditorCore {
       return
     }
     // on events
-    this.#drag.$nodes.on(DRAG_EVENT.MOVE, this.#onDragMove.bind(this))
-    $(window).on(DRAG_EVENT.END, this.#onDragEnd.bind(this))
+    this.#drag.$nodes.on(DRAG_EVENT.MOVE, this.#dragMove)
+    $(window).on(DRAG_EVENT.END, this.#dragEnd)
   }
   #onDragMove(e)
   {
@@ -471,8 +453,8 @@ class JsonEditorCore {
     this.#drag.$node.removeClass('drag-select')
     this.#drag.$nodes.removeClass(DRAG_HOVER_NODE_CLASS.ALL)
     // off events
-    this.#drag.$nodes.off(DRAG_EVENT.MOVE)
-    $(window).off(DRAG_EVENT.END)
+    this.#drag.$nodes.off(DRAG_EVENT.MOVE, this.#dragMove)
+    $(window).off(DRAG_EVENT.END, this.#dragEnd)
     // transfer data
     if (this.#drag.half)
     {
@@ -508,6 +490,7 @@ class JsonEditorCore {
     const type = (data.type === undefined) ? getTypeName(data.value) : data.type
     // set node item
     const $node = this.#template(type, false)
+    if (options.allowEmptyKey) $node.attr('data-empty-key', '')
     this.#setResourceFromNode($node, {
       ...data,
       open,
@@ -581,14 +564,28 @@ class JsonEditorCore {
   changeKey(node, keyword)
   {
     const $node = $(node)
-    $node.find('.key > div').text(keyword)
+    $node.children('.node__body').find('.key > div').text(keyword)
     this.#updateTick()
   }
 
   changeValue(node, value)
   {
     const $node = $(node)
-    $node.find('.value > div').text(value)
+    const $value = $node.children('.node__body').children('.value')
+    switch (this.#getType($node))
+    {
+      case TYPES.STRING:
+        $value.children('.type-string').text(value ?? '')
+        break
+      case TYPES.NUMBER:
+        $value.children('.type-number').val(Number(value) || 0)
+        break
+      case TYPES.BOOLEAN:
+        this.#setBoolean($value.children('.type-boolean'), value)
+        break
+      default:
+        return
+    }
     this.#updateTick()
   }
 
@@ -639,23 +636,23 @@ class JsonEditorCore {
 
   destroy()
   {
-    $(window)
-      .off(DRAG_EVENT.END)
-      .off(CONTEXT_EVENT.CLICK)
-      .off(CONTEXT_EVENT.KEYUP)
+    this.context?.close()
+    $(window).off(DRAG_EVENT.END, this.#dragEnd)
+    this.#drag?.$nodes.off(DRAG_EVENT.MOVE, this.#dragMove)
+    this.#drag = undefined
     this.el.wrap.empty()
   }
 
   /**
    * replace
-   * @param {object|array} data
+   * @param {object|array|string} data
    * @param {object} options
    * @param {boolean} useUpdate
    */
   replace(data, options = {}, useUpdate = true)
   {
-    this.el.body.empty()
     data = checkData(data)
+    this.el.body.empty()
     const $item = this.#createRoot(data)
     this.importData($item, data, false, false)
     if (useUpdate) this.#updateTick()
@@ -676,6 +673,7 @@ class JsonEditorCore {
       const data = { key, value }
       const options = {
         open: false,
+        allowEmptyKey: key === '',
         callback: (node, value) => this.importData(node, value, false, false),
       }
       this.addNode($target, data, options, false, false)
@@ -689,7 +687,7 @@ class JsonEditorCore {
    * @param {HTMLElement} $node
    * @param {boolean} json
    * @param {number|boolean} space (number: space count, true: tab, false: 0)
-   * @return {array|object}
+   * @return {array|object|string}
    */
   export($node = undefined, json, space = 2)
   {
@@ -698,6 +696,7 @@ class JsonEditorCore {
     {
       let useSpace = 2
       if (space === true) useSpace = '\t'
+      else if (space === false) useSpace = 0
       else if (typeof space === TYPES.NUMBER) useSpace = space
       return JSON.stringify(data, null, useSpace)
     }

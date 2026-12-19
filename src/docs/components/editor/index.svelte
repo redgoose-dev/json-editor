@@ -13,10 +13,7 @@ let editor
 
 $: $language, restartJsonEditor()
 
-theme.subscribe(value => {
-  if (!editor) return
-  editor.options.theme = value
-})
+$: if (editor) editor.options.theme = $theme
 
 function updateSource({ detail })
 {

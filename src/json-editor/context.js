@@ -11,6 +11,8 @@ class Context {
     dialog: undefined,
   }
   #type
+  #windowClick = () => this.close()
+  #windowKeyup = this.#onKeyupWindow.bind(this)
 
   constructor(parent, $node, isRoot = false)
   {
@@ -35,8 +37,8 @@ class Context {
     // append
     this.el.type.append(this.el.dialog)
     // set events
-    $(window).on(CONTEXT_EVENT.CLICK, e => this.close(e))
-    $(window).on(CONTEXT_EVENT.KEYUP, e => this.#onKeyupWindow(e))
+    $(window).on(CONTEXT_EVENT.CLICK, this.#windowClick)
+    $(window).on(CONTEXT_EVENT.KEYUP, this.#windowKeyup)
   }
 
   #setupTree()
@@ -228,8 +230,8 @@ class Context {
   {
     this.el.type.removeClass('open')
     this.el.dialog.remove()
-    $(window).off(CONTEXT_EVENT.CLICK)
-    $(window).off(CONTEXT_EVENT.KEYUP)
+    $(window).off(CONTEXT_EVENT.CLICK, this.#windowClick)
+    $(window).off(CONTEXT_EVENT.KEYUP, this.#windowKeyup)
     delete this.#parent.context
   }
 
